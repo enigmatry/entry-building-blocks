@@ -33,16 +33,23 @@ public class DocumentService
     
     public async Task<string> UploadDocumentAsync(Stream documentStream, string fileName)
     {
-        // The relative path where the blob will be stored
-        string relativePath = $"documents/{fileName}";
+        // Never use a client-supplied file name (e.g. IFormFile.FileName) as the blob path:
+        // generate the name on the server and keep only a sanitized extension.
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        if (extension is not (".pdf" or ".png" or ".jpg"))
+        {
+            extension = string.Empty;
+        }
+        string relativePath = $"documents/{Guid.NewGuid():N}{extension}";
         
         // Upload the blob to storage
-        await _blobStorage.AddAsync(relativePath, documentStream, override: true);
+        await _blobStorage.AddAsync(relativePath, documentStream, @override: true);
         
         // Return the full resource path
         return _blobStorage.BuildResourcePath(relativePath);
     }
-      public async Task<Stream> GetDocumentAsync(string relativePath)
+
+    public async Task<Stream> GetDocumentAsync(string relativePath)
     {
         // Check if the blob exists
         if (!await _blobStorage.ExistsAsync(relativePath))
@@ -63,10 +70,29 @@ public class DocumentService
     public async Task<IEnumerable<Models.BlobDetails>> ListDocumentsAsync()
     {
         // List all blobs in the documents directory
-        return await _blobStorage.GetListAsync("documents/*");
+        return await _blobStorage.GetListByPrefixAsync("documents/");
+    }
+
+    public async Task<int> DeleteAllDocumentsAsync()
+    {
+        // Delete all blobs in the documents directory and return how many were deleted
+        return await _blobStorage.RemoveByPrefixAsync("documents/");
     }
 }
 ```
+
+## Blob paths
+
+Every relative path passed to `IBlobStorage` is validated, and an `ArgumentException` is thrown when it:
+
+- is empty, or starts with `/`
+- contains `\`, `*` or control characters
+- contains `.`, `..` or empty segments (e.g. `a//b`, `a/`)
+
+This prevents a path from escaping the configured container (e.g. `../other-container/secret.pdf`).
+
+`RemoveAsync` deletes exactly one blob. To delete or list multiple blobs, use `RemoveByPrefixAsync` or `GetListByPrefixAsync`.
+`GetListAsync` is obsolete: it only accepts `*` as the last character (e.g. `documents/*`) and will be removed in a future version.
 
 ## Configuration Example
 

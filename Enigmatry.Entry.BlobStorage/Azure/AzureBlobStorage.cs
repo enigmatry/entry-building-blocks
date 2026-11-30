@@ -15,65 +15,72 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
 
     public string BuildResourcePath(string relativePath) =>
         !string.IsNullOrWhiteSpace(relativePath)
-            ? new UriBuilder { Scheme = Container.Uri.Scheme, Host = Container.Uri.Host, Path = Path.Combine(Container.Name, relativePath) }.ToString()
+            ? GetBlobClient(relativePath).Uri.ToString()
             : relativePath;
 
     public async Task<bool> ExistsAsync(string relativePath, CancellationToken cancellationToken = default) =>
-        await Container.GetBlobClient(relativePath).ExistsAsync(cancellationToken);
+        await GetBlobClient(relativePath).ExistsAsync(cancellationToken);
 
     public async Task AddAsync(string relativePath, Stream content, bool @override = false, CancellationToken cancellationToken = default)
     {
-        var blob = Container.GetBlobClient(relativePath);
+        var blob = GetBlobClient(relativePath);
         await blob.UploadAsync(content, @override, cancellationToken);
 
         var headers = ConfigureBlobHttpHeadersAsync(blob, cancellationToken);
         await blob.SetHttpHeadersAsync(headers, cancellationToken: cancellationToken);
     }
 
-    public async Task<bool> RemoveAsync(string relativePath, CancellationToken cancellationToken = default)
-    {
-        if (!relativePath.Contains('*', StringComparison.OrdinalIgnoreCase))
-        {
-            return await Container.DeleteBlobIfExistsAsync(relativePath, cancellationToken: cancellationToken);
-        }
+    public async Task<bool> RemoveAsync(string relativePath, CancellationToken cancellationToken = default) =>
+        await GetBlobClient(relativePath).DeleteIfExistsAsync(cancellationToken: cancellationToken);
 
-        foreach (var blob in await GetListAsync(relativePath, cancellationToken))
+    public async Task<int> RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default)
+    {
+        BlobPathValidator.EnsureValidPrefix(prefix, nameof(prefix), allowEmpty: false);
+
+        var count = 0;
+        foreach (var blob in await ListByPrefixAsync(prefix, cancellationToken))
         {
             await Container.GetBlobClient(blob.Name).DeleteAsync(cancellationToken: cancellationToken);
+            count++;
         }
 
-        return true;
+        return count;
     }
 
     public async Task<Stream> GetAsync(string relativePath, CancellationToken cancellationToken = default) =>
-        (await Container.GetBlobClient(relativePath).DownloadAsync(cancellationToken)).Value.Content;
+        (await GetBlobClient(relativePath).DownloadAsync(cancellationToken)).Value.Content;
 
-    public async Task<IEnumerable<BlobDetails>> GetListAsync(string relativeUri,
-        CancellationToken cancellationToken = default)
+    [Obsolete("Use GetListByPrefixAsync instead. A '*' is only accepted as the last character and will no longer be supported in a future version.")]
+    public async Task<IEnumerable<BlobDetails>> GetListAsync(string relativeUri, CancellationToken cancellationToken = default)
     {
-        var blobs = new List<BlobDetails>();
-        var directoryPrefix = relativeUri.Replace('\\', '/')
-            .Remove(relativeUri.IndexOf('*', StringComparison.OrdinalIgnoreCase));
+        ArgumentNullException.ThrowIfNull(relativeUri);
 
-        await foreach (var blob in Container.GetBlobsAsync(traits: BlobTraits.Metadata, states: BlobStates.None,
-                           prefix: directoryPrefix, cancellationToken: cancellationToken))
+        var prefix = relativeUri.Replace('\\', '/');
+        if (prefix.EndsWith('*', StringComparison.Ordinal))
         {
-            blobs.Add(new BlobDetails(blob.Name, blob.Metadata));
+            prefix = prefix[..^1];
         }
 
-        return blobs;
+        BlobPathValidator.EnsureValidPrefix(prefix, nameof(relativeUri), allowEmpty: true);
+        return await ListByPrefixAsync(prefix, cancellationToken);
+    }
+
+    public async Task<IEnumerable<BlobDetails>> GetListByPrefixAsync(string prefix, CancellationToken cancellationToken = default)
+    {
+        BlobPathValidator.EnsureValidPrefix(prefix, nameof(prefix), allowEmpty: true);
+        return await ListByPrefixAsync(prefix, cancellationToken);
     }
 
     public async Task CopyAsync(string relativePath, Uri absoluteUri, CancellationToken cancellationToken) =>
-        await Container.GetBlobClient(relativePath)
+        await GetBlobClient(relativePath)
             .StartCopyFromUriAsync(absoluteUri, cancellationToken: cancellationToken);
 
     public Task SetMetadataAsync(string relativePath, IDictionary<string, string> metadata,
-        CancellationToken cancellationToken = default) => Container.GetBlobClient(relativePath).SetMetadataAsync(metadata, cancellationToken: cancellationToken);
+        CancellationToken cancellationToken = default) => GetBlobClient(relativePath).SetMetadataAsync(metadata, cancellationToken: cancellationToken);
 
     public async Task<IDictionary<string, string>> GetMetadataAsync(string relativePath, CancellationToken cancellationToken = default)
     {
-        var properties = await Container.GetBlobClient(relativePath).GetPropertiesAsync(cancellationToken: cancellationToken);
+        var properties = await GetBlobClient(relativePath).GetPropertiesAsync(cancellationToken: cancellationToken);
         return properties?.Value.Metadata ?? new Dictionary<string, string>();
     }
 
@@ -96,5 +103,31 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
         }
 
         return headers;
+    }
+
+    private BlobClient GetBlobClient(string relativePath)
+    {
+        BlobPathValidator.EnsureValidPath(relativePath, nameof(relativePath));
+
+        // Defence in depth: the SDK normalizes the URI, so make sure the blob still resolves to this container and path.
+        var blob = Container.GetBlobClient(relativePath);
+        if (blob.BlobContainerName != Container.Name || blob.Name != relativePath)
+        {
+            throw new ArgumentException($"Blob path '{relativePath}' does not resolve to a blob in container '{Container.Name}'.", nameof(relativePath));
+        }
+
+        return blob;
+    }
+
+    private async Task<IEnumerable<BlobDetails>> ListByPrefixAsync(string prefix, CancellationToken cancellationToken)
+    {
+        var blobs = new List<BlobDetails>();
+        await foreach (var blob in Container.GetBlobsAsync(traits: BlobTraits.Metadata, states: BlobStates.None,
+                           prefix: prefix, cancellationToken: cancellationToken))
+        {
+            blobs.Add(new BlobDetails(blob.Name, blob.Metadata));
+        }
+
+        return blobs;
     }
 }
