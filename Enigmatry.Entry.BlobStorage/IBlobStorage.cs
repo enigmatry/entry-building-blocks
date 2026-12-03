@@ -26,6 +26,12 @@ public interface IBlobStorage
     Task<IEnumerable<BlobDetails>> GetListAsync(string relativeUri, CancellationToken cancellationToken = default);
 
     Task<IEnumerable<BlobDetails>> GetListByPrefixAsync(string prefix, CancellationToken cancellationToken = default);
+    /// <param name="relativeUri">The destination blob path.</param>
+    /// <param name="absoluteUri">
+    /// The source to copy from. It must be a trusted value: a source in the same storage account must be in this container,
+    /// but other sources (including aliases of this account, such as a custom domain) are fetched by Azure as given.
+    /// </param>
+    /// <param name="cancellationToken">Cancels starting the copy.</param>
     Task CopyAsync(string relativeUri, Uri absoluteUri, CancellationToken cancellationToken);
     Task SetMetadataAsync(string relativeUri, IDictionary<string, string> metadata, CancellationToken cancellationToken = default);
     Task<IDictionary<string, string>> GetMetadataAsync(string relativeUri, CancellationToken cancellationToken = default);

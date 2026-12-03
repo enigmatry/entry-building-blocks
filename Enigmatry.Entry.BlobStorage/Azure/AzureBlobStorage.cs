@@ -15,7 +15,7 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
 
     public string BuildResourcePath(string relativePath) =>
         !string.IsNullOrWhiteSpace(relativePath)
-            ? GetBlobClient(relativePath).Uri.ToString()
+            ? GetBlobClient(relativePath).Uri.AbsoluteUri
             : relativePath;
 
     public async Task<bool> ExistsAsync(string relativePath, CancellationToken cancellationToken = default) =>
@@ -40,8 +40,16 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
         var count = 0;
         foreach (var blob in await ListByPrefixAsync(prefix, cancellationToken))
         {
-            await Container.GetBlobClient(blob.Name).DeleteAsync(cancellationToken: cancellationToken);
-            count++;
+            // The SDK trims a trailing '/', so a folder-marker blob would resolve to a different blob.
+            if (!ResolvesToOwnBlob(blob.Name))
+            {
+                continue;
+            }
+
+            if (await Container.DeleteBlobIfExistsAsync(blob.Name, cancellationToken: cancellationToken))
+            {
+                count++;
+            }
         }
 
         return count;
@@ -53,7 +61,10 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
     [Obsolete("Use GetListByPrefixAsync instead. A '*' is only accepted as the last character and will no longer be supported in a future version.")]
     public async Task<IEnumerable<BlobDetails>> GetListAsync(string relativeUri, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(relativeUri);
+        if (string.IsNullOrEmpty(relativeUri))
+        {
+            throw new ArgumentException("Blob path cannot be empty. Use '*' to list all blobs.", nameof(relativeUri));
+        }
 
         var prefix = relativeUri.Replace('\\', '/');
         if (prefix.EndsWith('*', StringComparison.Ordinal))
@@ -71,9 +82,12 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
         return await ListByPrefixAsync(prefix, cancellationToken);
     }
 
-    public async Task CopyAsync(string relativePath, Uri absoluteUri, CancellationToken cancellationToken) =>
-        await GetBlobClient(relativePath)
-            .StartCopyFromUriAsync(absoluteUri, cancellationToken: cancellationToken);
+    public async Task CopyAsync(string relativePath, Uri absoluteUri, CancellationToken cancellationToken)
+    {
+        var blob = GetBlobClient(relativePath);
+        EnsureCopySourceIsAllowed(absoluteUri);
+        await blob.StartCopyFromUriAsync(absoluteUri, cancellationToken: cancellationToken);
+    }
 
     public Task SetMetadataAsync(string relativePath, IDictionary<string, string> metadata,
         CancellationToken cancellationToken = default) => GetBlobClient(relativePath).SetMetadataAsync(metadata, cancellationToken: cancellationToken);
@@ -110,13 +124,32 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
         BlobPathValidator.EnsureValidPath(relativePath, nameof(relativePath));
 
         // Defence in depth: the SDK normalizes the URI, so make sure the blob still resolves to this container and path.
-        var blob = Container.GetBlobClient(relativePath);
-        if (blob.BlobContainerName != Container.Name || blob.Name != relativePath)
+        if (!ResolvesToOwnBlob(relativePath))
         {
             throw new ArgumentException($"Blob path '{relativePath}' does not resolve to a blob in container '{Container.Name}'.", nameof(relativePath));
         }
 
-        return blob;
+        return Container.GetBlobClient(relativePath);
+    }
+
+    private bool ResolvesToOwnBlob(string blobName)
+    {
+        var blob = Container.GetBlobClient(blobName);
+        return blob.BlobContainerName == Container.Name && blob.Name == blobName;
+    }
+
+    // Shared Key authorizes a copy source in the same storage account, which would bypass the container boundary.
+    private void EnsureCopySourceIsAllowed(Uri source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var sourceBlob = new BlobUriBuilder(source);
+        var isSameAccount = string.Equals(sourceBlob.AccountName, Container.AccountName, StringComparison.OrdinalIgnoreCase);
+        if (isSameAccount && sourceBlob.BlobContainerName != Container.Name)
+        {
+            throw new ArgumentException(
+                $"Copy source must be in container '{Container.Name}' when it is in the same storage account.", nameof(source));
+        }
     }
 
     private async Task<IEnumerable<BlobDetails>> ListByPrefixAsync(string prefix, CancellationToken cancellationToken)

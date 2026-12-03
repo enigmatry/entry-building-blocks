@@ -90,9 +90,14 @@ Every relative path passed to `IBlobStorage` is validated, and an `ArgumentExcep
 - contains `.`, `..` or empty segments (e.g. `a//b`, `a/`)
 
 This prevents a path from escaping the configured container (e.g. `../other-container/secret.pdf`).
+The only exception is `BuildResourcePath`, which returns a blank path unchanged.
 
 `RemoveAsync` deletes exactly one blob. To delete or list multiple blobs, use `RemoveByPrefixAsync` or `GetListByPrefixAsync`.
-`GetListAsync` is obsolete: it only accepts `*` as the last character (e.g. `documents/*`) and will be removed in a future version.
+`RemoveByPrefixAsync` skips folder-marker blobs whose name ends with `/`.
+`GetListAsync` is obsolete: it only accepts `*` as the last character (e.g. `documents/*`, or `*` for all blobs) and will be removed in a future version.
+
+The source URI of `CopyAsync` must be trusted. A source in the same storage account must be in the configured container;
+any other source is fetched by Azure as given.
 
 ## Configuration Example
 

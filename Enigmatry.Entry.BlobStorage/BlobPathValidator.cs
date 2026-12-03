@@ -1,4 +1,4 @@
-namespace Enigmatry.Entry.BlobStorage;
+﻿namespace Enigmatry.Entry.BlobStorage;
 
 internal static class BlobPathValidator
 {
