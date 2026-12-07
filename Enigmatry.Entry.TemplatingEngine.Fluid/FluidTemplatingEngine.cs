@@ -3,6 +3,7 @@ using Enigmatry.Entry.TemplatingEngine.Liquid.ValueConverters;
 using Fluid;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Text.Encodings.Web;
 
 namespace Enigmatry.Entry.TemplatingEngine.Liquid;
 
@@ -16,10 +17,13 @@ public class FluidTemplatingEngine(
 {
     private readonly FluidTemplateEngineOptions _options = options.Value;
 
-    public async Task<string> RenderAsync<T>(string pattern, T model)
+    public Task<string> RenderAsync<T>(string pattern, T model) => RenderAsync(pattern, model, _options.Encoder);
+
+    public async Task<string> RenderAsync<T>(string pattern, T model, TextEncoder encoder)
     {
         ArgumentNullException.ThrowIfNull(pattern);
         ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(encoder);
 
         var fluidTemplate = templateProvider.GetTemplate(pattern);
 
@@ -40,6 +44,6 @@ public class FluidTemplatingEngine(
         }
 
         var context = new TemplateContext(model, options) { TimeZone = _options.TimeZoneInfo };
-        return await fluidTemplate.RenderAsync(context);
+        return await fluidTemplate.RenderAsync(context, encoder);
     }
 }
