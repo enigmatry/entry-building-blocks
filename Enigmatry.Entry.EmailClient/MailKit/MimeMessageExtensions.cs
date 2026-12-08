@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Text.RegularExpressions;
 using Enigmatry.Entry.Core.Helpers;
 using Enigmatry.Entry.Core.Settings;
@@ -54,7 +55,7 @@ namespace Enigmatry.Entry.Email.MailKit
         private static string GetPlainText(string html)
         {
             var body = Regex.Match(html, "<body.*?>(.*?)</body>", RegexOptions.Singleline).Value;
-            return Regex.Replace(body, @"<(.|\n)*?>", "").Trim();
+            return WebUtility.HtmlDecode(Regex.Replace(body, @"<(.|\n)*?>", "")).Trim();
         }
     }
 }

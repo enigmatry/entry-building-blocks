@@ -84,9 +84,9 @@ public class LiquidTemplatingEngineTests
     [Test]
     [TestCase(59250, "format_number: 'n2'", "59.250,00")]
     [TestCase(59250, "format_number: 'n2', 'en-US'", "59,250.00")]
-    [TestCase(59250, "format_number: 'c2'", "€ 59.250,00")]
-    [TestCase(15, "format_number: 'c2'", "€ 15,00")]
-    [TestCase(15, "format_number: 'c3'", "€ 15,000")]
+    [TestCase(59250, "format_number: 'c2'", "&#x20AC; 59.250,00")]
+    [TestCase(15, "format_number: 'c2'", "&#x20AC; 15,00")]
+    [TestCase(15, "format_number: 'c3'", "&#x20AC; 15,000")]
     [TestCase(null, "format_number: 'n2'", "")]
     public async Task NumbersShouldBeCorrectlyFormatted(decimal? amount, string fluidFilter, string expectedAmount)
     {

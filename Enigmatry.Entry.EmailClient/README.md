@@ -16,7 +16,10 @@ dotnet add package Enigmatry.Entry.Email
 
 ## Usage Example
 
+`EmailMessage.Body` is always sent as HTML. HTML-encode every value you put into it, as below, or render the body with `Enigmatry.Entry.TemplatingEngine.Fluid`, which encodes values by default. The subject is a header and takes plain text.
+
 ```csharp
+using System.Net;
 using System.Threading.Tasks;
 using Enigmatry.Entry.Email;
 
@@ -35,7 +38,7 @@ public class UserService
         var emailMessage = new EmailMessage(
             to: email,
             subject: "Welcome to Our Service",
-            body: $"<h1>Welcome, {username}!</h1><p>Thank you for registering with our service.</p>"
+            body: $"<h1>Welcome, {WebUtility.HtmlEncode(username)}!</h1><p>Thank you for registering with our service.</p>"
         );
         
         // Send the email
@@ -48,7 +51,7 @@ public class UserService
         var emailMessage = new EmailMessage(
             to: email,
             subject: $"Invoice #{invoiceNumber}",
-            body: $"<p>Please find your invoice #{invoiceNumber} attached to this email.</p>"
+            body: $"<p>Please find your invoice #{WebUtility.HtmlEncode(invoiceNumber)} attached to this email.</p>"
         );
         
         // Read the PDF file
