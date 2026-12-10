@@ -40,9 +40,16 @@ internal class UnauthenticatedAccessFixture : SampleAppFixtureBase
     }
 
     [Test]
-    public async Task HealthCheckIsAllowed()
+    public async Task HealthCheckWithTokenIsAllowed()
+    {
+        var response = await Client.GetAsync("healthcheck?token=sample-app-token");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task HealthCheckWithoutTokenIsNotAllowed()
     {
         var response = await Client.GetAsync("healthcheck");
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 }

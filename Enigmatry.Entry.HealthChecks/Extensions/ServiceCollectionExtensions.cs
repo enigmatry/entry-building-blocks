@@ -31,11 +31,7 @@ public static class ServiceCollectionExtensions
         var settings = configuration.ResolveHealthCheckSettings();
         var healthChecksBuilder = services.AddHealthChecks();
 
-        if (settings.TokenAuthorizationEnabled)
-        {
-            InitializeTokenAuthorization(services, settings);
-        }
-
+        InitializeTokenAuthorization(services, settings);
         Initialize(healthChecksBuilder, settings);
         return healthChecksBuilder;
     }

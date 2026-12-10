@@ -4,42 +4,31 @@ Building Block for using the ASP.Net Health Checks
 
 ## Registration
 
-You can use the `AppAddHealthChecks` extension method on `IServiceCollection` to add a `HealthChecksService` to th IoC container. This returns a `HealthChecksBuilder`, which can be used to configure the health checks  :
+Use the `AddEntryHealthChecks` extension method on `IServiceCollection` to add the health checks service. It returns an `IHealthChecksBuilder` for adding more checks:
 
 ```cs
- public void ConfigureServices(IServiceCollection services)
-    {
-        ...
-        services.AppAddHealthChecks(configuration)
-            .AddDbContextCheck<YessaBaseContext>()
-            .AddDiskStorageHealthCheck
-                // etc
-    }
+services.AddEntryHealthChecks(configuration)
+    .AddDbContextCheck<AppDbContext>();
 ```
-Next, you also need to call the `AppMapHealthCheck` method to register the health checks endpoint, providing an instance of the configuration object.
+
+Then map the `/healthcheck` endpoint with `MapEntryHealthCheck`:
 
 ```cs
-        app.UseEndpoints(endpoints =>
-        {
-            endpoints.MapDefaultControllerRoute();
-            endpoints.AppMapHealthCheck(_configuration);
-        });
+app.MapEntryHealthCheck(configuration);
 ```
 
 ## Configuration
 
-Example:
-
 ```json
-  "App": {
-    
-      "HealthChecks": {
-        "MaximumAllowedMemoryInMB": "200",
-        "TokenAuthorizationEnabled": true,
-        "RequiredToken": "__healthChecksToken__"
-      }
-    },
+"HealthChecks": {
+  "MaximumAllowedMemoryInMegaBytes": "200",
+  "RequiredToken": "<random string, e.g. a GUID>"
+}
 ```
 
-- The token (if enabled) needs to be a random string, like a GUID. This then needs to be sent as a query parameter with any request, to be authorized: `healthcheckurl?token=[token]`.
-This can be used to setup Application Insights availability monitoring.
+- `RequiredToken` is required: `AddEntryHealthChecks` and `MapEntryHealthCheck` throw an `InvalidOperationException` when it is empty. Every request to the endpoint must send it as a query parameter, `/healthcheck?token=<token>`, which is how Application Insights availability tests call it.
+- Treat the token as a secret: keep it out of source control and supply it per environment, e.g. from Azure Key Vault (secret `HealthChecks--RequiredToken`).
+
+## Breaking change: the token is required
+
+`/healthcheck` used to be anonymous when `RequiredToken` was empty, and the `TokenAuthorizationEnabled` setting was never read. An empty or missing token now fails at startup, so a deployment without its token can no longer expose the endpoint unnoticed. Remove `TokenAuthorizationEnabled` from your configuration and give every environment, including Development and tests, a `RequiredToken`. An application that wants an anonymous health endpoint maps ASP.NET Core's `MapHealthChecks` itself instead of `MapEntryHealthCheck`.
