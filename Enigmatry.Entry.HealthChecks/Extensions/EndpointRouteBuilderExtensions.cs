@@ -21,7 +21,7 @@ public static class StartupExtensions
 
     public static void MapEntryHealthCheck(this IEndpointRouteBuilder endpoints, IConfiguration configuration)
     {
-        var settings = configuration.ResolveHealthCheckSettings();
+        _ = configuration.ResolveHealthCheckSettings();
         var healthCheckEndpoint = endpoints.MapHealthChecks("/healthcheck", new HealthCheckOptions
         {
             // Specify a custom ResponseWriter, so we can return json with additional information,
@@ -35,15 +35,7 @@ public static class StartupExtensions
             }
         });
 
-        if (settings.TokenAuthorizationEnabled)
-        {
-            healthCheckEndpoint.RequireAuthorization(TokenRequirement.Name);
-        }
-        else
-        {
-            // TODO:test
-            healthCheckEndpoint.AllowAnonymous();
-        }
+        healthCheckEndpoint.RequireAuthorization(TokenRequirement.Name);
     }
 
     private static async Task WriteResponse(HttpContext context, HealthReport report) =>
