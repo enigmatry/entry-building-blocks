@@ -67,7 +67,7 @@ internal class AzureBlobStorage(BlobContainerClient container, AzureBlobStorageS
         }
 
         var prefix = relativeUri.Replace('\\', '/');
-        if (prefix.EndsWith('*', StringComparison.Ordinal))
+        if (prefix.EndsWith('*'))
         {
             prefix = prefix[..^1];
         }

@@ -53,7 +53,7 @@ internal static class BlobPathValidator
             throw new ArgumentException("Blob path cannot contain control characters.", paramName);
         }
 
-        if (path.StartsWith('/', StringComparison.Ordinal))
+        if (path.StartsWith('/'))
         {
             throw new ArgumentException($"Blob path '{path}' cannot start with '/'.", paramName);
         }
