@@ -11,7 +11,7 @@ internal sealed class FormulaEscapingConverter(ITypeConverter inner, FormulaInje
         inner.ConvertFromString(text, row, memberMapData);
 
     public string? ConvertToString(object? value, IWriterRow row, MemberMapData memberMapData) =>
-        value is IEnumerable and not string
-            ? inner.ConvertToString(value, new FormulaEscapingWriterRow(row, escaping, value is IEnumerable<string>), memberMapData)
+        value is IEnumerable items and not string
+            ? inner.ConvertToString(value, new FormulaEscapingWriterRow(row, escaping, items.GetEnumerator()), memberMapData)
             : escaping.Escape(value, inner.ConvertToString(value, row, memberMapData));
 }

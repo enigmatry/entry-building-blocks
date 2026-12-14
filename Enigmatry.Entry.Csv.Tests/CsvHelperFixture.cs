@@ -219,6 +219,61 @@ internal sealed class CsvHelperFixture
     }
 
     [Test]
+    public void WriteRecordsEscapesOnlyTextItemsInObjectListMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<List<object>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper,
+            [new CollectionRecord<List<object>> { Name = "n", Items = ["=1+1", -3, "x"] }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;\"'=1+1\";-3;x"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextInObjectArrayMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<object[]>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new CollectionRecord<object[]> { Name = "n", Items = ["=1+1"] }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextInCollectionNestedInDictionaryMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<Dictionary<string, object>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper,
+            [new CollectionRecord<Dictionary<string, object>>
+            {
+                Name = "n", Items = new() { ["a"] = new List<string> { "=1+1", "x" }, ["b"] = -3 }
+            }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;\"'=1+1\";x;-3"));
+    }
+
+    [Test]
+    public void WriteRecordsGivesItemConverterTheOriginalItem()
+    {
+        var helper = new CsvHelper<ItemConverterListRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new ItemConverterListRecord { Items = ["=x", "ok"], Next = "plain" }]);
+
+        result.ShouldBe(ACsv("Items;Next", "[=x];[ok];plain"));
+    }
+
+    [Test]
+    public void WriteRecordsDoesNotQuoteNextFieldWhenItemConverterWritesNothing()
+    {
+        var helper = new CsvHelper<ItemConverterListRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new ItemConverterListRecord { Items = ["=omit"], Next = "plain" }]);
+
+        result.ShouldBe(ACsv("Items;Next", "plain"));
+    }
+
+    [Test]
     public void WriteRecordsLeavesNumbersInCollectionMembersUnchanged()
     {
         var helper = new CsvHelper<CollectionRecord<List<int>>>(options => options.WithCulture(DutchCulture));
