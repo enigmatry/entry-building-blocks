@@ -114,8 +114,6 @@ A spreadsheet application runs a cell that starts with `=`, `+`, `-`, `@`, a tab
 - **Reading is not affected.** `GetRecords` keeps a leading `'` as part of the value.
 - **Turning it off:** `options.WithoutFormulaInjectionEscaping()` writes every value as it is. Do this only for text that your application produced, never for user input.
 
-Upgrading from a version that did not escape: exports now hold `'` in front of the affected text values. A consumer that reads its own export back with `GetRecords` gets the `'` as part of the value.
-
 ## Additional Examples
 
 ### Working with DateTimeOffset values:

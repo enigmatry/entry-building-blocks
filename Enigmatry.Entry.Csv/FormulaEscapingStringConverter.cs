@@ -16,9 +16,7 @@ internal class FormulaEscapingStringConverter : StringConverter
     }
 
     public static bool IsEscaped(string? field) =>
-        field is { Length: > 1 } && field[0] == EscapeCharacter && IsFormula(field[1]);
+        field is [EscapeCharacter, var second, ..] && FormulaCharacters.Contains(second);
 
-    private static bool IsFormula(string? text) => !string.IsNullOrEmpty(text) && IsFormula(text[0]);
-
-    private static bool IsFormula(char character) => FormulaCharacters.Contains(character);
+    private static bool IsFormula(string? text) => text is [var first, ..] && FormulaCharacters.Contains(first);
 }
