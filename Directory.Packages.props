@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <DotnetVersion>10.0.15</DotnetVersion>
+    <DotnetVersion>10.0.16</DotnetVersion>
     <VerifyVersion>33.3.4</VerifyVersion>
     <Verify_GitHubSponsorAccount>Enigmatry</Verify_GitHubSponsorAccount>
     <Verify_SponsorshipStart>2026-10-07</Verify_SponsorshipStart>
