@@ -65,13 +65,9 @@ public class CsvHelper<T>
 
     private MemoryStream WriteRecordsToStream(IEnumerable<T> records, MemoryStream memoryStream)
     {
+        var escaping = _options.EscapeFormulaInjection ? new FormulaInjectionEscaping() : null;
         using var streamWriter = new StreamWriter(memoryStream, _options.Encoding, leaveOpen: true);
-        using var csvWriter = new CsvWriter(streamWriter, CreateWriterConfiguration(), leaveOpen: true);
-
-        if (_options.EscapeFormulaInjection)
-        {
-            csvWriter.Context.TypeConverterCache.AddConverter<string>(new FormulaEscapingStringConverter());
-        }
+        using var csvWriter = new CsvWriter(streamWriter, CreateWriterConfiguration(escaping), leaveOpen: true);
 
         csvWriter.Context.TypeConverterOptionsCache.AddOptions<DateTime>(
             new TypeConverterOptions { Formats = ["yyyy-MM-dd HH:mm:ss"] });
@@ -80,6 +76,7 @@ public class CsvHelper<T>
 
         var classMap = CreateClassMap();
         csvWriter.Context.RegisterClassMap(classMap);
+        escaping?.Apply(classMap);
 
         csvWriter.WriteRecords(records);
         streamWriter.Flush();
@@ -88,14 +85,12 @@ public class CsvHelper<T>
         return memoryStream;
     }
 
-    private CsvConfiguration CreateWriterConfiguration()
+    private CsvConfiguration CreateWriterConfiguration(FormulaInjectionEscaping? escaping)
     {
         var configuration = new CsvConfiguration(_options.Culture);
-        if (_options.EscapeFormulaInjection)
+        if (escaping != null)
         {
-            configuration.ShouldQuote = args =>
-                ConfigurationFunctions.ShouldQuote(args)
-                || (args.FieldType == typeof(string) && FormulaEscapingStringConverter.IsEscaped(args.Field));
+            configuration.ShouldQuote = escaping.ShouldQuote;
         }
 
         return configuration;

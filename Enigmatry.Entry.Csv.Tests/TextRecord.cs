@@ -2,5 +2,5 @@
 
 public class TextRecord
 {
-    public string Value { get; init; } = string.Empty;
+    public string? Value { get; init; }
 }

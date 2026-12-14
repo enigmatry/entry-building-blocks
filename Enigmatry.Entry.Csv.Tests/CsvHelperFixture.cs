@@ -141,12 +141,60 @@ public class CsvHelperFixture
         result.ShouldBe(ACsv("Value", expectedField));
     }
 
+    [Test]
+    public void WriteRecordsEscapesFormulaTextFromMemberConverter()
+    {
+        var helper = new CsvHelper<ConvertedTextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new ConvertedTextRecord { Value = " =1+1" }]);
+
+        result.ShouldBe(ACsv("Value", "\"'=1+1\""));
+    }
+
+    [TestCaseSource(nameof(ObjectValueTestCases))]
+    public void WriteRecordsEscapesOnlyTextInObjectMember(object value, string expectedField)
+    {
+        var helper = new CsvHelper<ObjectRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new ObjectRecord { Value = value }]);
+
+        result.ShouldBe(ACsv("Value", expectedField));
+    }
+
+    private static IEnumerable<TestCaseData> ObjectValueTestCases()
+    {
+        yield return new TestCaseData("=1+1", "\"'=1+1\"");
+        yield return new TestCaseData(-12.5m, "-12,5");
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextInReferencedRecord()
+    {
+        var helper = new CsvHelper<NestedTextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new NestedTextRecord { Inner = new TextRecord { Value = "=1+1" } }]);
+
+        result.ShouldBe(ACsv("Value", "\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsQuotesOnlyTheEscapedField()
+    {
+        var helper = new CsvHelper<TextPairRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new TextPairRecord { First = "=x", Second = "y" }]);
+
+        result.ShouldBe(ACsv("First;Second", "\"'=x\";y"));
+    }
+
     [TestCase("plain", "plain")]
     [TestCase("a=b", "a=b")]
     [TestCase("'abc", "'abc")]
+    [TestCase("'=foo", "'=foo")]
     [TestCase("", "")]
+    [TestCase(null, "")]
     [TestCase("a;b", "\"a;b\"")]
-    public void WriteRecordsLeavesOtherTextUnchanged(string value, string expectedField)
+    public void WriteRecordsLeavesOtherTextUnchanged(string? value, string expectedField)
     {
         var helper = new CsvHelper<TextRecord>(options => options.WithCulture(DutchCulture));
 
@@ -156,13 +204,24 @@ public class CsvHelperFixture
     }
 
     [Test]
-    public void WriteRecordsWritesNullTextAsEmpty()
+    public void WriteRecordsWritesConfiguredNullValueUnescaped()
     {
-        var helper = new CsvHelper<TextRecord>(options => options.WithCulture(DutchCulture));
+        var helper = new CsvHelper<NullMarkerTextRecord>(options => options.WithCulture(DutchCulture));
 
-        var result = WriteRecords(helper, [new TextRecord { Value = null! }]);
+        var result = WriteRecords(helper, [new NullMarkerTextRecord { Value = null }]);
 
-        result.ShouldBe(ACsv("Value", ""));
+        result.ShouldBe(ACsv("Value", "-"));
+    }
+
+    [Test]
+    public void ConfiguredNullValueReadsBackAsNull()
+    {
+        var helper = new CsvHelper<NullMarkerTextRecord>(options => options.WithCulture(DutchCulture));
+        using var stream = helper.WriteRecordsToStream([new NullMarkerTextRecord { Value = null }]);
+
+        var row = helper.GetRecords(stream).First();
+
+        row.Value.ShouldBeNull();
     }
 
     [Test]
@@ -175,19 +234,21 @@ public class CsvHelperFixture
         result.ShouldBe(ACsv("Amount;Count", "-12,5;-3"));
     }
 
-    [Test]
-    public void WriteRecordsLeavesHeaderNamesUnchanged()
+    [TestCase("-Value")]
+    [TestCase("'-Total")]
+    public void WriteRecordsLeavesHeaderNamesUnchanged(string header)
     {
         var helper = new CsvHelper<TextRecord>(options =>
-            options.WithCulture(DutchCulture).WithHeaderNameReplacer(_ => "-Value"));
+            options.WithCulture(DutchCulture).WithHeaderNameReplacer(_ => header));
 
         var result = WriteRecords(helper, [new TextRecord { Value = "x" }]);
 
-        result.ShouldBe(ACsv("-Value", "x"));
+        result.ShouldBe(ACsv(header, "x"));
     }
 
     [TestCase("=1+1")]
     [TestCase("+x")]
+    [TestCase("'=x")]
     public void WriteRecordsWritesTextRawWhenEscapingIsTurnedOff(string value)
     {
         var helper = new CsvHelper<TextRecord>(options =>
@@ -210,7 +271,7 @@ public class CsvHelperFixture
     }
 
     private static string ACsv(string header, string row) =>
-        Encoding.UTF8.GetString(Encoding.UTF8.GetPreamble()) + header + Environment.NewLine + row + Environment.NewLine;
+        Encoding.UTF8.GetString(Encoding.UTF8.GetPreamble()) + header + "\r\n" + row + "\r\n";
 
     private static TestCaseData AReadTestCase(string csv, User user, Action<CsvHelperOptions> optionsBuilder,
         string testName) =>
