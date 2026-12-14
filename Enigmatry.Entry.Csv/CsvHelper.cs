@@ -66,7 +66,12 @@ public class CsvHelper<T>
     private MemoryStream WriteRecordsToStream(IEnumerable<T> records, MemoryStream memoryStream)
     {
         using var streamWriter = new StreamWriter(memoryStream, _options.Encoding, leaveOpen: true);
-        using var csvWriter = new CsvWriter(streamWriter, _options.Culture, leaveOpen: true);
+        using var csvWriter = new CsvWriter(streamWriter, CreateWriterConfiguration(), leaveOpen: true);
+
+        if (_options.EscapeFormulaInjection)
+        {
+            csvWriter.Context.TypeConverterCache.AddConverter<string>(new FormulaEscapingStringConverter());
+        }
 
         csvWriter.Context.TypeConverterOptionsCache.AddOptions<DateTime>(
             new TypeConverterOptions { Formats = ["yyyy-MM-dd HH:mm:ss"] });
@@ -81,6 +86,19 @@ public class CsvHelper<T>
         memoryStream.Position = 0;
 
         return memoryStream;
+    }
+
+    private CsvConfiguration CreateWriterConfiguration()
+    {
+        var configuration = new CsvConfiguration(_options.Culture);
+        if (_options.EscapeFormulaInjection)
+        {
+            configuration.ShouldQuote = args =>
+                ConfigurationFunctions.ShouldQuote(args)
+                || (args.FieldType == typeof(string) && FormulaEscapingStringConverter.IsEscaped(args.Field));
+        }
+
+        return configuration;
     }
 
     private DefaultClassMap<T> CreateClassMap()

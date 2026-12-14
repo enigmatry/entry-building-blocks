@@ -105,6 +105,17 @@ public void ExportPeopleToCsv(List<Person> people, string outputFilePath)
 }
 ```
 
+## Formula-injection escaping
+
+A spreadsheet application runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula, so a text value in an export can exfiltrate data or run commands on the machine that opens the file. `WriteRecords` and `WriteRecordsToStream` therefore prefix such a text value with `'` and enclose it in double quotes. `=HYPERLINK("x")` is written as `"'=HYPERLINK(""x"")"`.
+
+- **Only text (`string`) values are escaped.** Numbers, dates and other types are written as before, so `-12,5` stays a number.
+- **Header names are not escaped.** They come from member names, `[Name]` attributes and the `HeaderNameReplacer` of your application.
+- **Reading is not affected.** `GetRecords` keeps a leading `'` as part of the value.
+- **Turning it off:** `options.WithoutFormulaInjectionEscaping()` writes every value as it is. Do this only for text that your application produced, never for user input.
+
+Upgrading from a version that did not escape: exports now hold `'` in front of the affected text values. A consumer that reads its own export back with `GetRecords` gets the `'` as part of the value.
+
 ## Additional Examples
 
 ### Working with DateTimeOffset values:

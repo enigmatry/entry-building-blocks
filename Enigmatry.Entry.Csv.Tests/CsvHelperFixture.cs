@@ -112,6 +112,106 @@ public class CsvHelperFixture
             "DutchCulture_ReplaceColumnNames");
     }
 
+    [TestCase("=HYPERLINK(\"x\")", "\"'=HYPERLINK(\"\"x\"\")\"")]
+    [TestCase("=1+1", "\"'=1+1\"")]
+    [TestCase("+x", "\"'+x\"")]
+    [TestCase("-x", "\"'-x\"")]
+    [TestCase("@x", "\"'@x\"")]
+    [TestCase("\tx", "\"'\tx\"")]
+    [TestCase("\rx", "\"'\rx\"")]
+    [TestCase("=one\"two", "\"'=one\"\"two\"")]
+    [TestCase("=one;two", "\"'=one;two\"")]
+    public void WriteRecordsEscapesFormulaText(string value, string expectedField)
+    {
+        var helper = new CsvHelper<TextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new TextRecord { Value = value }]);
+
+        result.ShouldBe(ACsv("Value", expectedField));
+    }
+
+    [TestCase("=HYPERLINK(\"x\")", "\"'=HYPERLINK(\"\"x\"\")\"")]
+    [TestCase("+x", "\"'+x\"")]
+    public void WriteRecordsToStreamEscapesFormulaText(string value, string expectedField)
+    {
+        var helper = new CsvHelper<TextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecordsToStream(helper, [new TextRecord { Value = value }]);
+
+        result.ShouldBe(ACsv("Value", expectedField));
+    }
+
+    [TestCase("plain", "plain")]
+    [TestCase("a=b", "a=b")]
+    [TestCase("'abc", "'abc")]
+    [TestCase("", "")]
+    [TestCase("a;b", "\"a;b\"")]
+    public void WriteRecordsLeavesOtherTextUnchanged(string value, string expectedField)
+    {
+        var helper = new CsvHelper<TextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new TextRecord { Value = value }]);
+
+        result.ShouldBe(ACsv("Value", expectedField));
+    }
+
+    [Test]
+    public void WriteRecordsWritesNullTextAsEmpty()
+    {
+        var helper = new CsvHelper<TextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new TextRecord { Value = null! }]);
+
+        result.ShouldBe(ACsv("Value", ""));
+    }
+
+    [Test]
+    public void WriteRecordsLeavesNegativeNumbersUnchanged()
+    {
+        var helper = new CsvHelper<NumberRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new NumberRecord { Amount = -12.5m, Count = -3 }]);
+
+        result.ShouldBe(ACsv("Amount;Count", "-12,5;-3"));
+    }
+
+    [Test]
+    public void WriteRecordsLeavesHeaderNamesUnchanged()
+    {
+        var helper = new CsvHelper<TextRecord>(options =>
+            options.WithCulture(DutchCulture).WithHeaderNameReplacer(_ => "-Value"));
+
+        var result = WriteRecords(helper, [new TextRecord { Value = "x" }]);
+
+        result.ShouldBe(ACsv("-Value", "x"));
+    }
+
+    [TestCase("=1+1")]
+    [TestCase("+x")]
+    public void WriteRecordsWritesTextRawWhenEscapingIsTurnedOff(string value)
+    {
+        var helper = new CsvHelper<TextRecord>(options =>
+            options.WithCulture(DutchCulture).WithoutFormulaInjectionEscaping());
+
+        var result = WriteRecords(helper, [new TextRecord { Value = value }]);
+
+        result.ShouldBe(ACsv("Value", value));
+    }
+
+    [Test]
+    public void GetRecordsKeepsLeadingApostrophe()
+    {
+        using var stream = AsCsvStream("Value\n\"'=foo\"");
+        var helper = new CsvHelper<TextRecord>(options => options.WithCulture(DutchCulture));
+
+        var row = helper.GetRecords(stream).First();
+
+        row.Value.ShouldBe("'=foo");
+    }
+
+    private static string ACsv(string header, string row) =>
+        Encoding.UTF8.GetString(Encoding.UTF8.GetPreamble()) + header + Environment.NewLine + row + Environment.NewLine;
+
     private static TestCaseData AReadTestCase(string csv, User user, Action<CsvHelperOptions> optionsBuilder,
         string testName) =>
         new(new CsvReadTestCase(csv, user, optionsBuilder)) { TestName = testName };
