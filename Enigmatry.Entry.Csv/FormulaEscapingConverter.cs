@@ -1,4 +1,5 @@
-﻿using CsvHelper;
+﻿using System.Collections;
+using CsvHelper;
 using CsvHelper.Configuration;
 using CsvHelper.TypeConversion;
 
@@ -10,5 +11,7 @@ internal sealed class FormulaEscapingConverter(ITypeConverter inner, FormulaInje
         inner.ConvertFromString(text, row, memberMapData);
 
     public string? ConvertToString(object? value, IWriterRow row, MemberMapData memberMapData) =>
-        escaping.Escape(value, inner.ConvertToString(value, row, memberMapData));
+        value is IEnumerable and not string
+            ? inner.ConvertToString(value, new FormulaEscapingWriterRow(row, escaping, value is IEnumerable<string>), memberMapData)
+            : escaping.Escape(value, inner.ConvertToString(value, row, memberMapData));
 }

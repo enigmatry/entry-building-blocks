@@ -2,7 +2,7 @@
 
 namespace Enigmatry.Entry.Csv.Tests;
 
-public class NullMarkerTextRecord
+internal sealed class NullMarkerTextRecord
 {
     [NullValues("-")]
     public string? Value { get; init; }

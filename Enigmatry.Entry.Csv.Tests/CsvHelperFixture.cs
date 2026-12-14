@@ -6,7 +6,7 @@ using Shouldly;
 namespace Enigmatry.Entry.Csv.Tests;
 
 [Category("unit")]
-public class CsvHelperFixture
+internal sealed class CsvHelperFixture
 {
     [TestCaseSource(nameof(WriteTestCases))]
     public void WriteRecords(CsvWriteTestCase testCase)
@@ -185,6 +185,69 @@ public class CsvHelperFixture
         var result = WriteRecords(helper, [new TextPairRecord { First = "=x", Second = "y" }]);
 
         result.ShouldBe(ACsv("First;Second", "\"'=x\";y"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextInArrayMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<string[]>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new CollectionRecord<string[]> { Name = "n", Items = ["=1+1", "x"] }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;\"'=1+1\";x"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextInListMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<List<string>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new CollectionRecord<List<string>> { Name = "n", Items = ["x", "@y"] }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;x;\"'@y\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextInDictionaryMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<Dictionary<string, string>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper,
+            [new CollectionRecord<Dictionary<string, string>> { Name = "n", Items = new() { ["a"] = "ok", ["b"] = "-x" } }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;ok;\"'-x\""));
+    }
+
+    [Test]
+    public void WriteRecordsLeavesNumbersInCollectionMembersUnchanged()
+    {
+        var helper = new CsvHelper<CollectionRecord<List<int>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new CollectionRecord<List<int>> { Name = "n", Items = [-3] }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;-3"));
+    }
+
+    [Test]
+    public void WriteRecordsLeavesNumbersInDictionaryMemberUnchanged()
+    {
+        var helper = new CsvHelper<CollectionRecord<Dictionary<string, int>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper,
+            [new CollectionRecord<Dictionary<string, int>> { Name = "n", Items = new() { ["a"] = -3 } }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;-3"));
+    }
+
+    [Test]
+    public void WriteRecordsWritesCollectionItemsRawWhenEscapingIsTurnedOff()
+    {
+        var helper = new CsvHelper<CollectionRecord<string[]>>(options =>
+            options.WithCulture(DutchCulture).WithoutFormulaInjectionEscaping());
+
+        var result = WriteRecords(helper, [new CollectionRecord<string[]> { Name = "n", Items = ["=1+1", "x"] }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;=1+1;x"));
     }
 
     [TestCase("plain", "plain")]

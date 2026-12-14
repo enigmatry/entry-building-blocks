@@ -1,6 +1,6 @@
 ﻿namespace Enigmatry.Entry.Csv.Tests;
 
-public class TextRecord
+internal sealed class TextRecord
 {
     public string? Value { get; init; }
 }

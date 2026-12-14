@@ -1,6 +1,6 @@
 ﻿namespace Enigmatry.Entry.Csv.Tests;
 
-public class NestedTextRecord
+internal sealed class NestedTextRecord
 {
     [Ignore] public TextRecord Inner { get; init; } = new();
 }

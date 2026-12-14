@@ -109,10 +109,10 @@ public void ExportPeopleToCsv(List<Person> people, string outputFilePath)
 
 A spreadsheet application runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula, so a text value in an export can exfiltrate data or run commands on the machine that opens the file. `WriteRecords` and `WriteRecordsToStream` therefore prefix such a text value with `'` and enclose it in double quotes. `=HYPERLINK("x")` is written as `"'=HYPERLINK(""x"")"`.
 
-- **Only text values are escaped:** a `string` value in any member, including an `object` member that holds a string and a member with its own type converter. Numbers, dates and other types are written as they are, so `-12,5` stays a number. A configured null value such as `[NullValues("-")]` is written as it is too.
+- **Only text values are escaped:** a `string` value in any member, including an `object` member that holds a string, a member with its own type converter and the string items of a collection or dictionary member. Numbers, dates and other types are written as they are, so `-12,5` stays a number. A configured null value such as `[NullValues("-")]` is written as it is too.
 - **Header names are not escaped.** They come from member names, `[Name]` attributes and the `HeaderNameReplacer` of your application.
 - **Reading is not affected.** `GetRecords` keeps a leading `'` as part of the value.
-- **Effect on exports:** every text value that starts with one of these characters, such as `+31612345678` or `-`, is exported with the `'`. A spreadsheet displays the value without it. Another CSV reader, and `GetRecords`, receive `'+31612345678`. Turn the escaping off only for exports whose consumer cannot handle that.
+- **Effect on exports:** every text value whose field starts with one of these characters, such as `+31612345678` or `-`, is exported with the `'`. Some spreadsheet applications hide the `'` in the cell; others, such as LibreOffice Calc, show it. Another CSV reader, and `GetRecords`, receive `'+31612345678`. Turn the escaping off only for exports whose consumer cannot handle that.
 - **Turning it off:** `options.WithoutFormulaInjectionEscaping()` writes every value as it is. Do this only for text that your application produced, never for user input.
 
 ## Additional Examples

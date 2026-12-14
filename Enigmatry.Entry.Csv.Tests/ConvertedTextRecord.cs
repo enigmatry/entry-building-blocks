@@ -2,7 +2,7 @@
 
 namespace Enigmatry.Entry.Csv.Tests;
 
-public class ConvertedTextRecord
+internal sealed class ConvertedTextRecord
 {
     [TypeConverter(typeof(TrimmingStringConverter))]
     public string? Value { get; init; }
