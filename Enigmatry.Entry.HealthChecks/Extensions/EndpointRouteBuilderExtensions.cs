@@ -44,6 +44,7 @@ public static class StartupExtensions
 
         endpoints.Map("/healthcheck", pipeline)
             .WithDisplayName("Health checks")
+            .CacheOutput(policy => policy.NoCache())
             .AllowAnonymous();
     }
 
