@@ -4,6 +4,7 @@ using JetBrains.Annotations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -44,7 +45,7 @@ public static class StartupExtensions
 
         endpoints.Map("/healthcheck", pipeline)
             .WithDisplayName("Health checks")
-            .CacheOutput(policy => policy.NoCache())
+            .WithMetadata(new OutputCacheAttribute { NoStore = true })
             .AllowAnonymous();
     }
 
