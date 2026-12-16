@@ -41,6 +41,14 @@ internal class MailKitPickupDirectoryEmailClient : IEmailClient
             var sendResult = new EmailMessageSendResult { Message = emailMessage };
             result.Add(sendResult);
 
+            if (!message.HasSenderAndRecipients())
+            {
+                _logger.LogWarning(
+                    "Message with id {MessageId} is not written: it has no sender or no recipients",
+                    message.MessageId);
+                continue;
+            }
+
             try
             {
                 await message.WriteToAsync(filePath, cancellationToken);
