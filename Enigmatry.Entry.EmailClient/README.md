@@ -91,6 +91,8 @@ public class UserService
 }
 ```
 
+`From` and `CatchAllAddress` must be full addresses with a domain: an address that cannot be parsed, such as `postmaster`, is left out of the message. A message left without a sender or without recipients is not sent or written to the pickup directory, and its `EmailMessageSendResult` has `Success` set to `false`.
+
 ## Dependency Injection Example
 
 ```csharp

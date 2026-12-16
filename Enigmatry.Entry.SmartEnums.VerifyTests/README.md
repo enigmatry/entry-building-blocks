@@ -8,7 +8,7 @@ Use this library when you need to write tests for Smart Enum types using the Ver
 
 ## Requirements
 
-This package depends on [Verify](https://github.com/VerifyTests/Verify) 33, which checks at build time that the consuming build declares its [maintenance fee status](https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md). Declare it once in `Directory.Build.props`, either as a GitHub sponsor whose account is on Verify's sponsor list:
+This package depends on [Verify](https://github.com/VerifyTests/Verify) 33, which checks at build time that the consuming build declares its [maintenance fee status](https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md). Declare it once in `Directory.Build.props`. Two common declarations are shown here. A GitHub sponsor whose account is on Verify's sponsor list declares the account:
 
 ```xml
 <PropertyGroup>
@@ -16,7 +16,7 @@ This package depends on [Verify](https://github.com/VerifyTests/Verify) 33, whic
 </PropertyGroup>
 ```
 
-or as a license holder, with the month the license runs until:
+An organization with its own licensing arrangement declares the last month it covers, at most a year ahead:
 
 ```xml
 <PropertyGroup>
@@ -24,7 +24,9 @@ or as a license holder, with the month the license runs until:
 </PropertyGroup>
 ```
 
-Without a declaration the build fails with `SC021`; a sponsor account that is not on the list fails with `SC024`.
+The maintenance fee guide describes the other cases and the properties each one needs: a sponsorship newer than the Verify version in use, a private GitHub sponsorship, an exempt build, and opting out.
+
+Without a declaration the build fails with `SC021`. A sponsor account that is not on the list fails with `SC024`, unless the declaration marks the sponsorship as new or private.
 
 ## Installation
 

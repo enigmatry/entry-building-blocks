@@ -5,7 +5,7 @@ namespace Enigmatry.Entry.Email.Tests.Infrastructure;
 
 public static class TestConfigurationBuilder
 {
-    public static IConfiguration Build()
+    public static IConfiguration Build(params KeyValuePair<string, string?>[] smtpSettings)
     {
         var configurationBuilder = new ConfigurationBuilder();
 
@@ -14,6 +14,11 @@ public static class TestConfigurationBuilder
             {"App:Smtp:UsePickupDirectory", "true"},
             {"App:Smtp:PickupDirectoryLocation", GetSmtpPickupDirectoryLocation()},
         };
+
+        foreach (var (name, value) in smtpSettings)
+        {
+            dict[$"App:Smtp:{name}"] = value;
+        }
 
         configurationBuilder.AddInMemoryCollection(dict);
         return configurationBuilder.Build();
