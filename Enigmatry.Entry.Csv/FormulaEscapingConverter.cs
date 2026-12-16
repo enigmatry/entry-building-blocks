@@ -17,8 +17,9 @@ internal sealed class FormulaEscapingConverter(ITypeConverter inner, FormulaInje
             return escaping.Escape(value, inner.ConvertToString(value, row, memberMapData));
         }
 
-        // CsvHelper's own collection converters only enumerate the value, so they can enumerate it through the recorder.
-        if (inner is IEnumerableConverter && inner.GetType().Assembly == typeof(IEnumerableConverter).Assembly)
+        // A converter that runs IEnumerableConverter's own ConvertToString only enumerates the value, so it can enumerate it through the recorder.
+        if (inner.GetType().GetMethod(nameof(ITypeConverter.ConvertToString),
+                [typeof(object), typeof(IWriterRow), typeof(MemberMapData)])?.DeclaringType == typeof(IEnumerableConverter))
         {
             var recorded = new CurrentItemEnumerable(items);
             return inner.ConvertToString(recorded,

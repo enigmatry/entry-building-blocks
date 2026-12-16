@@ -333,6 +333,16 @@ internal sealed class CsvHelperFixture
     }
 
     [Test]
+    public void WriteRecordsEscapesOnlyTextItemsWhenConverterInheritsCollectionWriting()
+    {
+        var helper = new CsvHelper<InheritedListRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new InheritedListRecord { Items = ["=x", -3] }]);
+
+        result.ShouldBe(ACsv("Items", "\"'=x\";-3"));
+    }
+
+    [Test]
     public void WriteRecordsDoesNotQuoteNextFieldWhenItemConverterWritesNothing()
     {
         var helper = new CsvHelper<ItemConverterListRecord>(options => options.WithCulture(DutchCulture));
