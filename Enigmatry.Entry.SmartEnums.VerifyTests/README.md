@@ -24,9 +24,9 @@ An organization with its own licensing arrangement declares the last month it co
 </PropertyGroup>
 ```
 
-The maintenance fee guide describes the other declarations: `Verify_SponsorshipStart` for a sponsorship newer than the Verify version in use, `Verify_SponsorshipPrivateUntil` for a private GitHub sponsorship, and `Verify_SponsorshipExemption` for an exempt build.
+The maintenance fee guide describes the other cases and the properties each one needs: a sponsorship newer than the Verify version in use, a private GitHub sponsorship, an exempt build, and opting out.
 
-Without a declaration the build fails with `SC021`; a sponsor account that is not on the list fails with `SC024`.
+Without a declaration the build fails with `SC021`. A sponsor account that is not on the list fails with `SC024`, unless the declaration marks the sponsorship as new or private.
 
 ## Installation
 

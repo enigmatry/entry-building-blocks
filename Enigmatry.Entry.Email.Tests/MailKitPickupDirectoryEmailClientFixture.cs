@@ -13,23 +13,19 @@ namespace Enigmatry.Entry.Email.Tests;
 public class MailKitPickupDirectoryEmailClientFixture
 {
     private IEmailClient _client;
-    private string _emptyPickupDirectory;
+    private string _pickupDirectory;
 
     [SetUp]
     public void Setup()
     {
         _client = CreateClient();
-        _emptyPickupDirectory = Path.Combine(
-            TestContext.CurrentContext.TestDirectory, "pickup", TestContext.CurrentContext.Test.ID);
+        _pickupDirectory = Directory.CreateTempSubdirectory().FullName;
     }
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_emptyPickupDirectory))
-        {
-            Directory.Delete(_emptyPickupDirectory, true);
-        }
+        Directory.Delete(_pickupDirectory, true);
     }
 
     [Test]
@@ -41,27 +37,28 @@ public class MailKitPickupDirectoryEmailClientFixture
     public async Task MessageWithoutSenderOrRecipientsIsNotWritten(string settingName, string settingValue)
     {
         var client = CreateClient(
-            new(nameof(SmtpSettings.PickupDirectoryLocation), _emptyPickupDirectory),
+            new(nameof(SmtpSettings.PickupDirectoryLocation), _pickupDirectory),
+            new(nameof(SmtpSettings.From), "sender@enigmatry.com"),
             new(settingName, settingValue));
 
         var result = await client.SendAsync(new EmailMessage("receiver@enigmatry.com", "Test message", "body"));
 
         result.Success.ShouldBeFalse();
-        Directory.EnumerateFiles(_emptyPickupDirectory).ShouldBeEmpty();
+        Directory.EnumerateFiles(_pickupDirectory).ShouldBeEmpty();
     }
 
     [Test]
     public async Task CatchAllAddressReplacesTheRecipients()
     {
         var client = CreateClient(
-            new(nameof(SmtpSettings.PickupDirectoryLocation), _emptyPickupDirectory),
+            new(nameof(SmtpSettings.PickupDirectoryLocation), _pickupDirectory),
             new(nameof(SmtpSettings.From), "sender@enigmatry.com"),
             new(nameof(SmtpSettings.CatchAllAddress), "catchall@enigmatry.com"));
 
         var result = await client.SendAsync(new EmailMessage("receiver@enigmatry.com", "Test message", "body"));
 
         result.Success.ShouldBeTrue();
-        using var written = await MimeMessage.LoadAsync(Directory.EnumerateFiles(_emptyPickupDirectory).Single());
+        using var written = await MimeMessage.LoadAsync(Directory.EnumerateFiles(_pickupDirectory).Single());
         written.GetRecipients().Select(recipient => recipient.Address).ShouldBe(["catchall@enigmatry.com"]);
     }
 
