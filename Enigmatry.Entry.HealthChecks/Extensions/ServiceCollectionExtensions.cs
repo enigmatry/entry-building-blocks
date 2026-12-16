@@ -1,6 +1,4 @@
-﻿using Enigmatry.Entry.HealthChecks.Authorization;
-using JetBrains.Annotations;
-using Microsoft.AspNetCore.Authorization;
+﻿using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -31,11 +29,6 @@ public static class ServiceCollectionExtensions
         var settings = configuration.ResolveHealthCheckSettings();
         var healthChecksBuilder = services.AddHealthChecks();
 
-        if (settings.TokenAuthorizationEnabled)
-        {
-            InitializeTokenAuthorization(services, settings);
-        }
-
         Initialize(healthChecksBuilder, settings);
         return healthChecksBuilder;
     }
@@ -45,12 +38,5 @@ public static class ServiceCollectionExtensions
         const long megabyte = 1024 * 1024;
         healthChecksBuilder.AddPrivateMemoryHealthCheck(megabyte * settings.MaximumAllowedMemoryInMegaBytes,
             "Available memory test", HealthStatus.Degraded);
-    }
-
-    private static void InitializeTokenAuthorization(IServiceCollection services, Settings settings)
-    {
-        services.AddAuthorization(options => options.AddPolicy(TokenRequirement.Name,
-            policy => policy.Requirements.Add(new TokenRequirement(settings.RequiredToken))));
-        services.AddSingleton<IAuthorizationHandler, TokenHandler>();
     }
 }

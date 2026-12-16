@@ -44,7 +44,7 @@ internal class AuthorizationFixture : SampleAppFixtureBase
     [Test]
     public async Task HealthCheckIsAllowed()
     {
-        var response = await Client.GetAsync("healthcheck");
+        var response = await Client.GetAsync("healthcheck?token=sample-app-token");
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }
