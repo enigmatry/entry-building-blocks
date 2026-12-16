@@ -264,6 +264,75 @@ internal sealed class CsvHelperFixture
     }
 
     [Test]
+    public void WriteRecordsWritesEveryItemOfConsumingCollectionMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<IEnumerable<string>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper,
+            [new CollectionRecord<IEnumerable<string>> { Name = "n", Items = ConsumingTextSource.Of("a", "b", "c") }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;a;b;c"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextInConsumingCollectionMember()
+    {
+        var helper = new CsvHelper<CollectionRecord<IEnumerable<string>>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper,
+            [new CollectionRecord<IEnumerable<string>> { Name = "n", Items = ConsumingTextSource.Of("=x") }]);
+
+        result.ShouldBe(ACsv("Name;Items", "n;\"'=x\""));
+    }
+
+    [Test]
+    public void WriteRecordsProjectsLazyCollectionMemberOncePerItem()
+    {
+        var projections = 0;
+        var items = new[] { "a", "b" }.Select(item =>
+        {
+            projections++;
+            return item;
+        });
+        var helper = new CsvHelper<CollectionRecord<IEnumerable<string>>>(options => options.WithCulture(DutchCulture));
+
+        WriteRecords(helper, [new CollectionRecord<IEnumerable<string>> { Name = "n", Items = items }]);
+
+        projections.ShouldBe(2);
+    }
+
+    [Test]
+    public void WriteRecordsEnumeratesIteratorCollectionMemberOnce()
+    {
+        var source = new TrackedTextSource();
+        var helper = new CsvHelper<CollectionRecord<IEnumerable<string>>>(options => options.WithCulture(DutchCulture));
+
+        WriteRecords(helper, [new CollectionRecord<IEnumerable<string>> { Name = "n", Items = source.Iterate("a", "=x") }]);
+
+        (source.Opened, source.Disposed).ShouldBe((1, 1));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesItemsWrittenAsTextByCustomConverter()
+    {
+        var helper = new CsvHelper<StringListWriteFieldRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new StringListWriteFieldRecord { Items = ["=x", "ok"], Next = "plain" }]);
+
+        result.ShouldBe(ACsv("Items;Next", "\"'=x\";ok;plain"));
+    }
+
+    [Test]
+    public void WriteRecordsDecidesEscapingPerWrittenOverloadInCustomConverter()
+    {
+        var helper = new CsvHelper<MixedOverloadListRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new MixedOverloadListRecord { Items = ["label", -3m], Next = "plain" }]);
+
+        result.ShouldBe(ACsv("Items;Next", "label;-3;plain"));
+    }
+
+    [Test]
     public void WriteRecordsDoesNotQuoteNextFieldWhenItemConverterWritesNothing()
     {
         var helper = new CsvHelper<ItemConverterListRecord>(options => options.WithCulture(DutchCulture));

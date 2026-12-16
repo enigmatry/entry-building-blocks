@@ -1,12 +1,11 @@
-﻿using System.Collections;
-using CsvHelper;
+﻿using CsvHelper;
 using CsvHelper.Configuration;
 using CsvHelper.TypeConversion;
 
 namespace Enigmatry.Entry.Csv;
 
 // The collection converters of CsvHelper write each item through the row and return null, so the items are escaped here.
-internal sealed class FormulaEscapingWriterRow(IWriterRow row, FormulaInjectionEscaping escaping, IEnumerator items) : IWriterRow
+internal sealed class FormulaEscapingWriterRow(IWriterRow row, FormulaInjectionEscaping escaping, Func<bool> currentItemIsText) : IWriterRow
 {
     public string?[]? HeaderRecord => row.HeaderRecord;
     public int Row => row.Row;
@@ -14,8 +13,7 @@ internal sealed class FormulaEscapingWriterRow(IWriterRow row, FormulaInjectionE
     public CsvContext Context => row.Context;
     public IWriterConfiguration Configuration => row.Configuration;
 
-    // Collection converters write the items in order, so the current item tells whether the field is text.
-    public void WriteField(string? field) => row.WriteField(escaping.Escape(items.MoveNext() ? items.Current : null, field));
+    public void WriteField(string? field) => row.WriteField(currentItemIsText() ? escaping.Escape(field, field) : field);
 
     public void WriteField<T>(T? field) => WriteField(field, row.Context.TypeConverterCache.GetConverter(field?.GetType() ?? typeof(string)));
 
