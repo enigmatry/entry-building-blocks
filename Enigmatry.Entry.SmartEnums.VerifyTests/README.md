@@ -8,7 +8,7 @@ Use this library when you need to write tests for Smart Enum types using the Ver
 
 ## Requirements
 
-This package depends on [Verify](https://github.com/VerifyTests/Verify) 33, which checks at build time that the consuming build declares its [maintenance fee status](https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md). Declare it once in `Directory.Build.props`, for example as a GitHub sponsor:
+This package depends on [Verify](https://github.com/VerifyTests/Verify) 33, which checks at build time that the consuming build declares its [maintenance fee status](https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md). Declare it once in `Directory.Build.props`, either as a GitHub sponsor whose account is on Verify's sponsor list:
 
 ```xml
 <PropertyGroup>
@@ -16,7 +16,15 @@ This package depends on [Verify](https://github.com/VerifyTests/Verify) 33, whic
 </PropertyGroup>
 ```
 
-Without a declaration the build fails with `SC021`.
+or as a license holder, with the month the license runs until:
+
+```xml
+<PropertyGroup>
+  <Verify_SponsorshipLicensedUntil>2027-10</Verify_SponsorshipLicensedUntil>
+</PropertyGroup>
+```
+
+Without a declaration the build fails with `SC021`; a sponsor account that is not on the list fails with `SC024`.
 
 ## Installation
 
