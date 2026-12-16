@@ -1,5 +1,4 @@
-﻿using Enigmatry.Entry.Core.Helpers;
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 
 namespace Enigmatry.Entry.HealthChecks;
 
@@ -10,6 +9,4 @@ internal class Settings
 
     public int MaximumAllowedMemoryInMegaBytes { get; set; }
     public string RequiredToken { get; set; } = string.Empty;
-
-    internal bool TokenAuthorizationEnabled => RequiredToken.HasContent();
 }
