@@ -375,6 +375,66 @@ internal sealed class CsvHelperFixture
     }
 
     [Test]
+    public void WriteRecordsEscapesFormulaTextJoinedFromNullableCharsByCustomConverter()
+    {
+        var helper = new CsvHelper<JoinedListRecord<char?>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new JoinedListRecord<char?> { Items = ['=', '1', '+', '1'] }]);
+
+        result.ShouldBe(ACsv("Items", "\"'=, 1, +, 1\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextOfRecordWrittenByNonTextMemberConverter()
+    {
+        var helper = new CsvHelper<FixedRecordMemberRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new FixedRecordMemberRecord()]);
+
+        result.ShouldBe(ACsv("Value", "\"'=1+1\";\"'=2+2\""));
+    }
+
+    [Test]
+    public void WriteRecordsLeavesNumbersOfRecordWrittenByTextMemberConverterUnchanged()
+    {
+        var helper = new CsvHelper<ItemRecordListRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new ItemRecordListRecord { Items = [new NumberRecord { Amount = -3m, Count = -4 }] }]);
+
+        result.ShouldBe(ACsv("Items", "-3;-4"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFallbackReturnedAfterFailedTypedWrite()
+    {
+        var helper = new CsvHelper<FallbackTextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new FallbackTextRecord { Value = "x" }]);
+
+        result.ShouldBe(ACsv("Value", "\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFallbackWrittenAfterFailedTypedWrite()
+    {
+        var helper = new CsvHelper<WrittenFallbackTextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new WrittenFallbackTextRecord { Value = "x" }]);
+
+        result.ShouldBe(ACsv("Value", "\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFieldsWrittenAfterFailedHeaderWrite()
+    {
+        var helper = new CsvHelper<FailedHeaderRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new FailedHeaderRecord { Value = "x" }]);
+
+        result.ShouldBe(ACsv("Value", "\"'=1+1\";\"'=2+2\""));
+    }
+
+    [Test]
     public void WriteRecordsEscapesFormulaTextWrittenThroughRowByMemberConverter()
     {
         var helper = new CsvHelper<RowTrimmedTextRecord>(options => options.WithCulture(DutchCulture));

@@ -45,12 +45,41 @@ internal sealed class FormulaEscapingCsvWriter(TextWriter writer, CultureInfo cu
     public override void WriteHeader(Type type)
     {
         _writingHeader = true;
-        base.WriteHeader(type);
-        _writingHeader = false;
+        try
+        {
+            base.WriteHeader(type);
+        }
+        finally
+        {
+            _writingHeader = false;
+        }
     }
 
-    public override void WriteField<T>(T? field, ITypeConverter converter) where T : default =>
-        base.WriteField(field, new FieldSourceConverter(converter, this));
+    // A record written from a converter has fields of its own: they are classified by their declared type, not by the enclosing member's value.
+    public override void WriteRecord<T>(T? record) where T : default
+    {
+        _source = UnknownSource;
+        try
+        {
+            base.WriteRecord(record);
+        }
+        finally
+        {
+            _source = UnknownSource;
+        }
+    }
+
+    public override void WriteField<T>(T? field, ITypeConverter converter) where T : default
+    {
+        try
+        {
+            base.WriteField(field, new FieldSourceConverter(converter, this));
+        }
+        finally
+        {
+            _source = UnknownSource;
+        }
+    }
 
     public override void WriteConvertedField(string? field, Type fieldType)
     {
@@ -90,7 +119,7 @@ internal sealed class FormulaEscapingCsvWriter(TextWriter writer, CultureInfo cu
         return valueType.IsPrimitive || valueType.IsEnum || NonTextTypes.Contains(valueType);
     }
 
-    // A string is an IEnumerable<char>, so char items count as text.
+    // A sequence of characters (a string, a List<char>, a List<char?>) is text; a single char is not.
     private static bool IsNonTextCollection(Type type)
     {
         var itemTypes = type.GetInterfaces()
@@ -98,6 +127,6 @@ internal sealed class FormulaEscapingCsvWriter(TextWriter writer, CultureInfo cu
             .Where(candidate => candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IEnumerable<>))
             .Select(enumerable => enumerable.GenericTypeArguments[0])
             .ToList();
-        return itemTypes.Count > 0 && itemTypes.All(itemType => itemType != typeof(char) && IsNonTextValue(itemType));
+        return itemTypes.Count > 0 && itemTypes.All(itemType => (Nullable.GetUnderlyingType(itemType) ?? itemType) != typeof(char) && IsNonTextValue(itemType));
     }
 }
