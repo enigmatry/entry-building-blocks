@@ -52,6 +52,9 @@ namespace Enigmatry.Entry.Email.MailKit
             message.Body = builder.ToMessageBody();
         }
 
+        internal static bool HasSenderAndRecipients(this MimeMessage message) =>
+            message.From.Count > 0 && message.GetRecipients().Count > 0;
+
         private static string GetPlainText(string html)
         {
             var body = Regex.Match(html, "<body.*?>(.*?)</body>", RegexOptions.Singleline).Value;

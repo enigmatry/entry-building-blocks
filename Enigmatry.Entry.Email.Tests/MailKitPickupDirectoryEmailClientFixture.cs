@@ -1,7 +1,9 @@
 ﻿using System.Text;
+using Enigmatry.Entry.Core.Settings;
 using Enigmatry.Entry.Email.MailKit;
 using Enigmatry.Entry.Email.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using MimeKit;
 using NUnit.Framework;
 using Shouldly;
 
@@ -11,20 +13,62 @@ namespace Enigmatry.Entry.Email.Tests;
 public class MailKitPickupDirectoryEmailClientFixture
 {
     private IEmailClient _client;
+    private string _pickupDirectory;
 
     [SetUp]
     public void Setup()
     {
-        var configuration = TestConfigurationBuilder.Build();
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddEntryEmailClient(configuration);
-        var provider = services.BuildServiceProvider();
-        _client = provider.GetService<IEmailClient>()!;
+        _client = CreateClient();
+        _pickupDirectory = Directory.CreateTempSubdirectory().FullName;
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        Directory.Delete(_pickupDirectory, true);
     }
 
     [Test]
     public void ClientShouldGetResolved() => _client.ShouldBeOfType(typeof(MailKitPickupDirectoryEmailClient));
+
+    [TestCase(nameof(SmtpSettings.CatchAllAddress), "postmaster")]
+    [TestCase(nameof(SmtpSettings.CatchAllAddress), "not an address")]
+    [TestCase(nameof(SmtpSettings.From), "noreply")]
+    public async Task MessageWithoutSenderOrRecipientsIsNotWritten(string settingName, string settingValue)
+    {
+        var client = CreateClient(
+            new(nameof(SmtpSettings.PickupDirectoryLocation), _pickupDirectory),
+            new(nameof(SmtpSettings.From), "sender@enigmatry.com"),
+            new(settingName, settingValue));
+
+        var result = await client.SendAsync(new EmailMessage("receiver@enigmatry.com", "Test message", "body"));
+
+        result.Success.ShouldBeFalse();
+        Directory.EnumerateFiles(_pickupDirectory).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task CatchAllAddressReplacesTheRecipients()
+    {
+        var client = CreateClient(
+            new(nameof(SmtpSettings.PickupDirectoryLocation), _pickupDirectory),
+            new(nameof(SmtpSettings.From), "sender@enigmatry.com"),
+            new(nameof(SmtpSettings.CatchAllAddress), "catchall@enigmatry.com"));
+
+        var result = await client.SendAsync(new EmailMessage("receiver@enigmatry.com", "Test message", "body"));
+
+        result.Success.ShouldBeTrue();
+        using var written = await MimeMessage.LoadAsync(Directory.EnumerateFiles(_pickupDirectory).Single());
+        written.GetRecipients().Select(recipient => recipient.Address).ShouldBe(["catchall@enigmatry.com"]);
+    }
+
+    private static IEmailClient CreateClient(params KeyValuePair<string, string?>[] smtpSettings)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEntryEmailClient(TestConfigurationBuilder.Build(smtpSettings));
+        return services.BuildServiceProvider().GetRequiredService<IEmailClient>();
+    }
 
     [Test]
     public async Task TestSendMessage()
