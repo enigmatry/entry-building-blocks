@@ -15,65 +15,72 @@ public static class EntityQueryableExtensions
             return result ?? throw new EntityNotFoundException(typeof(T).Name);
         }
 
-        public PagedResponse<T> ToPagedResponse(IPagedRequest request)
+        public PagedResponse<T> ToPagedResponse(IPagedRequest request) =>
+            query.ToPagedResponse(request, PagingDefaults.MaxPageSize);
+
+        /// <summary>
+        /// Returns one page of the query. The page size is clamped to between 1 and <paramref name="maxPageSize"/>,
+        /// the page number to at least 1, and the response reports the values that were applied.
+        /// </summary>
+        public PagedResponse<T> ToPagedResponse(IPagedRequest request, int maxPageSize)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-
-            var pagedQuery = string.IsNullOrWhiteSpace(request.SortBy) ? query : query.OrderBy($"{request.SortBy} {request.SortDirection}");
-
-            var skipPaging = request.PageSize == int.MaxValue;
-
-            if (!skipPaging)
-            {
-                pagedQuery = pagedQuery.Skip((request.PageNumber - 1) * request.PageSize)
-                    .Take(request.PageSize);
-            }
-
-            var items = pagedQuery.ToList();
-
-            var totalCount = skipPaging ? items.Count : query.Count();
-
-            return new PagedResponse<T>
-            {
-                Items = items,
-                TotalCount = totalCount,
-                PageSize = request.PageSize,
-                PageNumber = request.PageNumber
-            };
+            var page = Page.From(request, maxPageSize);
+            var items = query.Sort(request).Skip(page.Skip).Take(page.Size).ToList();
+            return page.ToResponse(items, query.Count());
         }
 
-        public async Task<PagedResponse<T>> ToPagedResponseAsync(IPagedRequest request,
+        public Task<PagedResponse<T>> ToPagedResponseAsync(IPagedRequest request,
+            CancellationToken cancellationToken = default) =>
+            query.ToPagedResponseAsync(request, PagingDefaults.MaxPageSize, cancellationToken);
+
+        /// <summary>
+        /// Returns one page of the query. The page size is clamped to between 1 and <paramref name="maxPageSize"/>,
+        /// the page number to at least 1, and the response reports the values that were applied.
+        /// </summary>
+        public async Task<PagedResponse<T>> ToPagedResponseAsync(IPagedRequest request, int maxPageSize,
             CancellationToken cancellationToken = default)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-
-            var pagedQuery = string.IsNullOrWhiteSpace(request.SortBy) ? query : query.OrderBy($"{request.SortBy} {request.SortDirection}");
-
-            var skipPaging = request.PageSize == int.MaxValue;
-
-            if (!skipPaging)
-            {
-                pagedQuery = pagedQuery.Skip((request.PageNumber - 1) * request.PageSize)
-                    .Take(request.PageSize);
-            }
-
-            var items = await pagedQuery.ToListAsync(cancellationToken);
-
-            var totalCount = skipPaging ? items.Count : await query.CountAsync(cancellationToken);
-
-            return new PagedResponse<T>
-            {
-                Items = items,
-                TotalCount = totalCount,
-                PageSize = request.PageSize,
-                PageNumber = request.PageNumber
-            };
+            var page = Page.From(request, maxPageSize);
+            var items = await query.Sort(request).Skip(page.Skip).Take(page.Size).ToListAsync(cancellationToken);
+            return page.ToResponse(items, await query.CountAsync(cancellationToken));
         }
+
+        /// <summary>
+        /// Returns every item of the query as a single page. Call it only where the query itself bounds the result,
+        /// never on behalf of request data.
+        /// </summary>
+        public PagedResponse<T> ToUnpagedResponse() => UnpagedResponse(query.ToList());
+
+        /// <summary>
+        /// Returns every item of the query as a single page. Call it only where the query itself bounds the result,
+        /// never on behalf of request data.
+        /// </summary>
+        public async Task<PagedResponse<T>> ToUnpagedResponseAsync(CancellationToken cancellationToken = default) =>
+            UnpagedResponse(await query.ToListAsync(cancellationToken));
+
+        private IQueryable<T> Sort(IPagedRequest request) =>
+            string.IsNullOrWhiteSpace(request.SortBy) ? query : query.OrderBy($"{request.SortBy} {request.SortDirection}");
+    }
+
+    private static PagedResponse<T> UnpagedResponse<T>(List<T> items) =>
+        new() { Items = items, TotalCount = items.Count, PageNumber = 1, PageSize = items.Count };
+
+    private readonly record struct Page(int Number, int Size)
+    {
+        public int Skip => (Number - 1) * Size;
+
+        public static Page From(IPagedRequest request, int maxPageSize)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ArgumentOutOfRangeException.ThrowIfLessThan(maxPageSize, 1);
+
+            var size = Math.Clamp(request.PageSize, 1, maxPageSize);
+            // Caps the page number so that Skip cannot overflow.
+            var number = Math.Clamp(request.PageNumber, 1, int.MaxValue / size);
+            return new Page(number, size);
+        }
+
+        public PagedResponse<T> ToResponse<T>(List<T> items, int totalCount) =>
+            new() { Items = items, TotalCount = totalCount, PageNumber = Number, PageSize = Size };
     }
 }
