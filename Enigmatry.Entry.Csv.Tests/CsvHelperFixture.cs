@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Numerics;
 using System.Text;
+using CsvHelper;
 using NUnit.Framework;
 using Shouldly;
 
@@ -317,6 +318,18 @@ internal sealed class CsvHelperFixture
         var helper = new CsvHelper<CollectionRecord<IEnumerable<string>>>(options => options.WithCulture(DutchCulture));
 
         WriteRecords(helper, [new CollectionRecord<IEnumerable<string>> { Name = "n", Items = source.Iterate("a", "=x") }]);
+
+        (source.Opened, source.Disposed).ShouldBe((1, 1));
+    }
+
+    [Test]
+    public void WriteRecordsDisposesIteratorCollectionMemberWhenWritingFails()
+    {
+        var source = new TrackedTextSource();
+        var helper = new CsvHelper<CollectionRecord<IEnumerable<string>>>(options => options.WithCulture(DutchCulture));
+
+        Should.Throw<WriterException>(() =>
+            helper.WriteRecords([new CollectionRecord<IEnumerable<string>> { Name = "n", Items = source.Iterate("a", null!) }]));
 
         (source.Opened, source.Disposed).ShouldBe((1, 1));
     }
