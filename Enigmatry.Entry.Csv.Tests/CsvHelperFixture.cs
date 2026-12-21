@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Numerics;
 using System.Text;
 using NUnit.Framework;
 using Shouldly;
@@ -165,6 +166,14 @@ internal sealed class CsvHelperFixture
     {
         yield return new TestCaseData("=1+1", "\"'=1+1\"");
         yield return new TestCaseData(-12.5m, "-12,5");
+        yield return new TestCaseData(-3, "-3");
+        yield return new TestCaseData(-1.5, "-1,5");
+        yield return new TestCaseData((Half)(-1.5), "-1,5");
+        yield return new TestCaseData((Int128)(-3), "-3");
+        yield return new TestCaseData(new BigInteger(-3), "-3");
+        yield return new TestCaseData(TimeSpan.FromHours(-1), "-01:00:00");
+        yield return new TestCaseData((DayOfWeek)(-1), "-1");
+        yield return new TestCaseData('=', "=");
     }
 
     [Test]
@@ -327,9 +336,119 @@ internal sealed class CsvHelperFixture
     {
         var helper = new CsvHelper<MixedOverloadListRecord>(options => options.WithCulture(DutchCulture));
 
-        var result = WriteRecords(helper, [new MixedOverloadListRecord { Items = ["label", -3m], Next = "plain" }]);
+        var result = WriteRecords(helper, [new MixedOverloadListRecord { Items = ["=label", -3m], Next = "plain" }]);
 
-        result.ShouldBe(ACsv("Items;Next", "label;-3;plain"));
+        result.ShouldBe(ACsv("Items;Next", "\"'=label\";\"'-3\";plain"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextJoinedByCustomConverter()
+    {
+        var helper = new CsvHelper<JoinedListRecord<string>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new JoinedListRecord<string> { Items = ["=1+1", "x"] }]);
+
+        result.ShouldBe(ACsv("Items", "\"'=1+1, x\""));
+    }
+
+    [Test]
+    public void WriteRecordsLeavesNumbersJoinedByCustomConverterUnchanged()
+    {
+        var helper = new CsvHelper<JoinedListRecord<int>>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new JoinedListRecord<int> { Items = [-3] }]);
+
+        result.ShouldBe(ACsv("Items", "-3"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextWrittenThroughRowByMemberConverter()
+    {
+        var helper = new CsvHelper<RowTrimmedTextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new RowTrimmedTextRecord { Value = " =1+1", Next = "n" }]);
+
+        result.ShouldBe(ACsv("Value;Next", "\"'=1+1\";n"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesDictionaryValueWrittenByCustomConverter()
+    {
+        var helper = new CsvHelper<DescriptionRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new DescriptionRecord { Values = new() { ["description"] = "=1+1" } }]);
+
+        result.ShouldBe(ACsv("Values", "\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesOnlyTextItemsWrittenPerTypeByCustomConverter()
+    {
+        var helper = new CsvHelper<PerTypeItemListRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new PerTypeItemListRecord { Items = ["=1+1", -3] }]);
+
+        result.ShouldBe(ACsv("Items", "\"'=1+1\";-3"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextWrittenUnquotedByMemberConverter()
+    {
+        var helper = new CsvHelper<UnquotedTextRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new UnquotedTextRecord { Value = "=1+1" }]);
+
+        result.ShouldBe(ACsv("Value", "\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsWritesFieldsOfConverterUsingWriterInterface()
+    {
+        var helper = new CsvHelper<WriterCastingListRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new WriterCastingListRecord { Items = ["=x", "ok"] }]);
+
+        result.ShouldBe(ACsv("Items", "\"'=x\";ok"));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesOnlyTextConstants()
+    {
+        var helper = new CsvHelper<ConstantRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new ConstantRecord { Name = "n" }]);
+
+        result.ShouldBe(ACsv("Name;Count;Formula", "n;-3;\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextFromWritingConvertExpression()
+    {
+        var helper = new CsvHelper<TrimmedOnWriteRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new TrimmedOnWriteRecord { Text = " =1+1" }]);
+
+        result.ShouldBe(ACsv("Text", "\"'=1+1\""));
+    }
+
+    [Test]
+    public void WriteRecordsEscapesFormulaTextOfValueObjects()
+    {
+        var helper = new CsvHelper<ValueObjectRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new ValueObjectRecord { Email = new Email("=1+1"), Price = new Money(-12.5m) }]);
+
+        result.ShouldBe(ACsv("Email;Price", "\"'=1+1\";\"'-12,50\""));
+    }
+
+    [Test]
+    public void WriteRecordsLeavesNumberFormattedByMemberConverterUnchanged()
+    {
+        var helper = new CsvHelper<FormattedAmountRecord>(options => options.WithCulture(DutchCulture));
+
+        var result = WriteRecords(helper, [new FormattedAmountRecord { Amount = -12.5m }]);
+
+        result.ShouldBe(ACsv("Amount", "-12,50"));
     }
 
     [Test]
