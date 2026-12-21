@@ -75,8 +75,9 @@ public static class EntityQueryableExtensions
             ArgumentOutOfRangeException.ThrowIfLessThan(maxPageSize, 1);
 
             var size = Math.Clamp(request.PageSize, 1, maxPageSize);
-            // Caps the page number so that Skip cannot overflow.
-            var number = Math.Clamp(request.PageNumber, 1, int.MaxValue / size);
+            // Caps the page number so that Skip, (number - 1) * size, cannot overflow.
+            var lastPageWithinRange = (int)Math.Min((long)int.MaxValue / size + 1, int.MaxValue);
+            var number = Math.Clamp(request.PageNumber, 1, lastPageWithinRange);
             return new Page(number, size);
         }
 

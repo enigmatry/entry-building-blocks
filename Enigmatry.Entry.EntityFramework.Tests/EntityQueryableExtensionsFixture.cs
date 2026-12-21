@@ -85,6 +85,16 @@ internal sealed class EntityQueryableExtensionsFixture
         response.TotalCount.ShouldBe(3);
     }
 
+    [TestCase(int.MaxValue, 2)]
+    [TestCase(1, int.MaxValue)]
+    public async Task LastPageWithinSkipRangeIsNotClamped(int pageSize, int pageNumber)
+    {
+        var response = await _dbContext.Items.ToPagedResponseAsync(Request(pageNumber, pageSize), maxPageSize: int.MaxValue);
+
+        response.Items.ShouldBeEmpty();
+        response.PageNumber.ShouldBe(pageNumber);
+    }
+
     [Test]
     public void SynchronousPagedResponseClampsPageNumberAndPageSize()
     {
