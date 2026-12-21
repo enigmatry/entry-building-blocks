@@ -66,7 +66,9 @@ public class CsvHelper<T>
     private MemoryStream WriteRecordsToStream(IEnumerable<T> records, MemoryStream memoryStream)
     {
         using var streamWriter = new StreamWriter(memoryStream, _options.Encoding, leaveOpen: true);
-        using var csvWriter = new CsvWriter(streamWriter, _options.Culture, leaveOpen: true);
+        using var csvWriter = _options.EscapeFormulaInjection
+            ? new FormulaEscapingCsvWriter(streamWriter, _options.Culture)
+            : new CsvWriter(streamWriter, _options.Culture, leaveOpen: true);
 
         csvWriter.Context.TypeConverterOptionsCache.AddOptions<DateTime>(
             new TypeConverterOptions { Formats = ["yyyy-MM-dd HH:mm:ss"] });
@@ -75,6 +77,7 @@ public class CsvHelper<T>
 
         var classMap = CreateClassMap();
         csvWriter.Context.RegisterClassMap(classMap);
+        (csvWriter as FormulaEscapingCsvWriter)?.EscapeMembers(classMap);
 
         csvWriter.WriteRecords(records);
         streamWriter.Flush();

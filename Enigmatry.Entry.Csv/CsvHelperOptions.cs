@@ -11,6 +11,14 @@ public class CsvHelperOptions
     public CultureInfo Culture { get; private set; } = CultureInfo.CurrentCulture;
     public Func<string, string> HeaderNameReplacer { get; private set; } = name => name;
 
+    public bool EscapeFormulaInjection { get; private set; } = true;
+
+    public CsvHelperOptions WithoutFormulaInjectionEscaping()
+    {
+        EscapeFormulaInjection = false;
+        return this;
+    }
+
     public CsvHelperOptions WithEncoding(Encoding encoding)
     {
         Encoding = encoding;

@@ -105,6 +105,20 @@ public void ExportPeopleToCsv(List<Person> people, string outputFilePath)
 }
 ```
 
+## Formula-injection escaping
+
+A spreadsheet application runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula, so a value in an export can exfiltrate data or run commands on the machine that opens the file. `WriteRecords` and `WriteRecordsToStream` therefore prefix every field of a record that starts with one of these characters with `'` and enclose it in double quotes, unless the value it comes from is a number, date or other non-text value. `=HYPERLINK("x")` is written as `"'=HYPERLINK(""x"")"`.
+
+- **Every field of a record is checked:** member values, the items of a collection or dictionary member, `[Constant]` values, the result of a `Convert` mapping, and every field that a type converter returns or writes itself.
+- **Non-text values are written as they are:** a number (`byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `nint`, `nuint`, `float`, `double`, `decimal`, `Half`, `Int128` or `BigInteger`), `bool`, `char`, an enum, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan` or `Guid`, the nullable form of one of these, or a collection of one of these other than `char` (a sequence of characters is text). So `-12,5` stays a number. CsvHelper's own collection and dictionary converters write each item as a field of its own, and each item counts by itself: a `List<object>` holding `"=x"` and `-3` is written as `"'=x";-3`.
+- **Every other value counts as text, also when it is written as a number:** a value object with its own type converter (a `Money` value written as `-12,50` becomes `"'-12,50"`), the result of a `Convert` mapping, and a number that a type converter writes with `row.WriteField(string)` for a member that holds another type. `row.WriteField(number)` keeps it a number.
+- **A configured null value is written as it is,** such as the `-` of `[NullValues("-")]` for a `null` value.
+- **Header names are not escaped.** They come from member names, `[Name]` attributes and the `HeaderNameReplacer` of your application.
+- **Reading is not affected.** `GetRecords` keeps a leading `'` as part of the value.
+- **Keep the export in UTF-8,** the default `Encoding`. The escaping works on the text before it is encoded, and a legacy encoding such as Latin-1 maps fullwidth characters such as `＝`, `＂` and `；` onto `=`, `"` and `;`, which can turn an escaped field back into a formula.
+- **Effect on exports:** every field that starts with one of these characters, such as `+31612345678`, `-` or a value object written as `-12,50`, is exported with the `'`. Some spreadsheet applications hide the `'` in the cell; others, such as LibreOffice Calc, show it. Another CSV reader, and `GetRecords`, receive `'+31612345678`. Turn the escaping off only for exports whose consumer cannot handle that.
+- **Turning it off:** `options.WithoutFormulaInjectionEscaping()` writes every value as it is. Do this only for text that your application produced, never for user input.
+
 ## Additional Examples
 
 ### Working with DateTimeOffset values:
