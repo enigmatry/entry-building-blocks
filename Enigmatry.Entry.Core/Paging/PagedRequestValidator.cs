@@ -13,6 +13,9 @@ public class PagedRequestValidator<TRequest, TResponse> : AbstractValidator<TReq
             _pageSizeOptions = pageSizeOptions;
         }
 
+        RuleFor(x => x.PageNumber)
+            .GreaterThanOrEqualTo(1);
+
         RuleFor(x => x.PageSize)
             .Must(_pageSizeOptions.Contains)
             .WithMessage($"Page size must be one of the following: {string.Join(", ", _pageSizeOptions)}");
