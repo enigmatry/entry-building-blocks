@@ -25,7 +25,7 @@ public static class EntityQueryableExtensions
         public PagedResponse<T> ToPagedResponse(IPagedRequest request, int maxPageSize)
         {
             var page = Page.From(request, maxPageSize);
-            var items = query.Sort(request).Skip(page.Skip).Take(page.Size).ToList();
+            var items = query.PageOf(request, page).ToList();
             return page.ToResponse(items, query.Count());
         }
 
@@ -41,7 +41,7 @@ public static class EntityQueryableExtensions
             CancellationToken cancellationToken = default)
         {
             var page = Page.From(request, maxPageSize);
-            var items = await query.Sort(request).Skip(page.Skip).Take(page.Size).ToListAsync(cancellationToken);
+            var items = await query.PageOf(request, page).ToListAsync(cancellationToken);
             return page.ToResponse(items, await query.CountAsync(cancellationToken));
         }
 
@@ -58,8 +58,11 @@ public static class EntityQueryableExtensions
         public async Task<PagedResponse<T>> ToUnpagedResponseAsync(CancellationToken cancellationToken = default) =>
             UnpagedResponse(await query.ToListAsync(cancellationToken));
 
-        private IQueryable<T> Sort(IPagedRequest request) =>
-            string.IsNullOrWhiteSpace(request.SortBy) ? query : query.OrderBy($"{request.SortBy} {request.SortDirection}");
+        private IQueryable<T> PageOf(IPagedRequest request, Page page)
+        {
+            var sorted = string.IsNullOrWhiteSpace(request.SortBy) ? query : query.OrderBy($"{request.SortBy} {request.SortDirection}");
+            return sorted.Skip(page.Skip).Take(page.Size);
+        }
     }
 
     private static PagedResponse<T> UnpagedResponse<T>(List<T> items) =>

@@ -12,6 +12,8 @@ internal sealed class EntityQueryableExtensionsFixture
     private const string FirstItem = "a";
     private const string SecondItem = "b";
     private const string ThirdItem = "c";
+    // Pinned as a literal so that raising PagingDefaults.MaxPageSize, a security boundary, fails a test.
+    private const int DefaultMaxPageSize = 1000;
 
     private PagingDbContext _dbContext;
 
@@ -43,7 +45,15 @@ internal sealed class EntityQueryableExtensionsFixture
     {
         var response = await _dbContext.Items.ToPagedResponseAsync(Request(pageNumber: 1, pageSize: int.MaxValue));
 
-        response.PageSize.ShouldBe(PagingDefaults.MaxPageSize);
+        response.PageSize.ShouldBe(DefaultMaxPageSize);
+    }
+
+    [Test]
+    public void SynchronousMaxValuePageSizeIsClampedToDefaultMaximum()
+    {
+        var response = _dbContext.Items.ToPagedResponse(Request(pageNumber: 1, pageSize: int.MaxValue));
+
+        response.PageSize.ShouldBe(DefaultMaxPageSize);
     }
 
     [TestCase(3)]
@@ -102,6 +112,15 @@ internal sealed class EntityQueryableExtensionsFixture
 
         response.Items.Select(i => i.Name).ShouldBe([FirstItem, SecondItem]);
         (response.PageNumber, response.PageSize).ShouldBe((1, 2));
+    }
+
+    [Test]
+    public void SynchronousPagedResponseOffsetsByClampedPageSize()
+    {
+        var response = _dbContext.Items.ToPagedResponse(Request(pageNumber: 2, pageSize: 3), maxPageSize: 2);
+
+        response.Items.Select(i => i.Name).ShouldBe([ThirdItem]);
+        (response.PageNumber, response.PageSize, response.TotalCount).ShouldBe((2, 2, 3));
     }
 
     [Test]

@@ -100,12 +100,12 @@ public class ProductService
 `ToPagedResponse` and `ToPagedResponseAsync` never trust the request's paging values:
 
 - the page size is clamped to between 1 and `PagingDefaults.MaxPageSize` (1000), or to the `maxPageSize` you pass;
-- the page number is clamped to at least 1;
+- the page number is clamped to at least 1, and capped so that the number of skipped items fits in an `int`;
 - the returned `PagedResponse` carries the page number and page size that were applied.
 
-These limits are a safety net, not the API contract: validate paged requests with `PagedRequestValidator` (see `Enigmatry.Entry.Core`) so that clients get a validation error instead of a silently adjusted page.
+These limits are a safety net, not the API contract: validate paged requests with `PagedRequestValidator` (see `Enigmatry.Entry.Core`) so that clients get a validation error instead of a silently adjusted page. The validator and the limits are independent, so keep the validator's page-size options at or below the `maxPageSize` the query uses; otherwise a validated page size is still reduced.
 
-A page size of `int.MaxValue` no longer switches paging off. To return every item, for example for an export whose size the query itself bounds, call `ToUnpagedResponse` or `ToUnpagedResponseAsync` explicitly; never call them on behalf of request data.
+A page size of `int.MaxValue` no longer switches paging off. To return every item, for example for an export whose size the query itself bounds, call `ToUnpagedResponse` or `ToUnpagedResponseAsync` explicitly; never call them on behalf of request data. They take no request, so they apply no `SortBy` or `SortDirection`: order the query yourself before calling them.
 
 ## Required Dependencies
 
